@@ -1468,13 +1468,11 @@ public sealed class EditorCueAdorner : Adorner
 
             if (_isFormattingEnabled)
             {
-                drawingContext.DrawRectangle(_pageShadowBrush, null, shadowRect);
-                drawingContext.DrawRectangle(_pageFillBrush, new Pen(_pageBorderBrush, 1.0), page.PageRect);
+                drawingContext.DrawRectangle(_pageFillBrush, null, page.PageRect);
             }
             else
             {
-                DrawMarkdownPageShadow(drawingContext, page.PageRect);
-                drawingContext.DrawRectangle(Brushes.Transparent, new Pen(_pageBorderBrush, 1.0), page.PageRect);
+                drawingContext.DrawRectangle(Brushes.Transparent, null, page.PageRect);
             }
         }
     }

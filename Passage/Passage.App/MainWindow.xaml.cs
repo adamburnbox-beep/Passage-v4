@@ -4962,7 +4962,7 @@ public partial class MainWindow : Window
 
         EnsureEditorDocumentInitialized();
         ApplyEditorDocumentLayout();
-        EditorBox.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "WindowBackground");
+        EditorBox.Background = Brushes.Transparent;
 
         EditorBox.Foreground = Brushes.Transparent;
         EditorBox.SelectionBrush = Brushes.Transparent;
@@ -4996,7 +4996,7 @@ public partial class MainWindow : Window
 
         EditorBox.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         EditorBox.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
-        document.SetResourceReference(FlowDocument.BackgroundProperty, "WindowBackground");
+        document.Background = Brushes.Transparent;
     }
 
     private void UpdateEditorDocumentPageWidth()

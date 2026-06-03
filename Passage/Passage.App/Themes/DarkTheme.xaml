@@ -92,7 +92,7 @@
 
   <SolidColorBrush x:Key="EditorPageBackground" Color="#FF181513" />
   <SolidColorBrush x:Key="EditorPageBorder" Color="#FF332C28" />
-  <SolidColorBrush x:Key="EditorPageShadow" Color="#20000000" />
+  <SolidColorBrush x:Key="EditorPageShadow" Color="#08000000" />
   <SolidColorBrush x:Key="EditorForeground" Color="#FFF5E3" />
   <SolidColorBrush x:Key="EditorSelection" Color="#4DDF763B" />
   <SolidColorBrush x:Key="EditorCaret" Color="#FFDF763B" />
