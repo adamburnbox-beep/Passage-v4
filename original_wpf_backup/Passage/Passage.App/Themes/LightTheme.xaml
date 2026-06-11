@@ -1,0 +1,149 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#FF000000" />
+
+  <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#FFF5F5F5" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#FF000000" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkBrushKey}" Color="#FF999999" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkDarkBrushKey}" Color="#FF555555" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightBrushKey}" Color="#FFF8F8F8" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightLightBrushKey}" Color="#FFFFFFFF" />
+
+  <SolidColorBrush x:Key="{x:Static SystemColors.MenuBrushKey}" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.MenuTextBrushKey}" Color="#FF000000" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.InfoBrushKey}" Color="#FFFFFFFF" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.InfoTextBrushKey}" Color="#FF000000" />
+
+  <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#FFD0D0D0" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FF000000" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#FFE0E0E0" />
+  <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#FF000000" />
+
+  <SolidColorBrush x:Key="WindowBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="WindowForeground" Color="#FF3D3D3D" />
+
+  <SolidColorBrush x:Key="SurfaceBackground" Color="#FFF0EAE1" />
+  <SolidColorBrush x:Key="SurfaceMutedBackground" Color="#FFE5DEC2" />
+  <SolidColorBrush x:Key="SurfaceRaisedBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="SurfaceBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="SurfaceMutedBorder" Color="#FF8A8073" />
+
+  <SolidColorBrush x:Key="SyntaxBlue" Color="#FF903909" />
+  <SolidColorBrush x:Key="SyntaxOrange" Color="#FF903909" />
+  <SolidColorBrush x:Key="SyntaxGreen" Color="#FF903909" />
+  <SolidColorBrush x:Key="ControlPressedBackground" Color="#FF903909" />
+  <SolidColorBrush x:Key="ControlPressedForeground" Color="#FFF5E3" />
+
+  <SolidColorBrush x:Key="CardBaseBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="CardAlternatingBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="EInkCardPrimaryBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="EInkCardSecondaryBackground" Color="#FFF5EFE3" />
+
+  <SolidColorBrush x:Key="ControlBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="ControlForeground" Color="#FF202020" />
+  <SolidColorBrush x:Key="ControlBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="ControlAccent" Color="#FF903909" />
+  <SolidColorBrush x:Key="BeatBoardDividerBrush" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardActDividerBrush" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardLaneGuideBrush" Color="#FFE0D9CE" />
+  <SolidColorBrush x:Key="BeatBoardActBoundaryBrush" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardSequenceSeparatorBrush" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardLaneSeparator" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardActLaneBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="BeatBoardSequenceLaneBackground" Color="#FFEAE3D5" />
+
+  <SolidColorBrush x:Key="HeaderText" Color="#FF202020" />
+  <SolidColorBrush x:Key="SecondaryText" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="MutedText" Color="#FF676767" />
+  <SolidColorBrush x:Key="SubtleText" Color="#FF8A837A" />
+
+  <SolidColorBrush x:Key="OutlineSectionBackground" Color="#FFEAE3D5" />
+  <SolidColorBrush x:Key="OutlineSectionBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="OutlineSynopsisBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="OutlineSynopsisBorder" Color="#FF8A8073" />
+  <SolidColorBrush x:Key="OutlineNoteBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="OutlineNoteBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="OutlineSceneBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="OutlineCardBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardActCardBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="BeatBoardOutlineActCardBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="BeatBoardOutlineActCardCollapsedBackground" Color="#FFEAE3D5" />
+  <SolidColorBrush x:Key="BeatBoardSequenceCardBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="BeatBoardOutlineSequenceCardBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="BeatBoardSceneCardBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="BeatBoardSceneCardBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardSceneCardAccentForeground" Color="#FF903909" />
+  <SolidColorBrush x:Key="BeatBoardOutlineSceneCardBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="BeatBoardNoteCardBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="BeatBoardNoteCardBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardNoteCardAccentForeground" Color="#FF903909" />
+  <SolidColorBrush x:Key="BeatBoardNoteCardContentForeground" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardOutlineNoteCardBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="BeatBoardDefaultCardBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="BeatBoardDefaultCardBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardOutlineDefaultCardBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="BeatBoardOutlineDefaultCardBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="BeatBoardDefaultCardAccentForeground" Color="#FF903909" />
+  <SolidColorBrush x:Key="BeatBoardGhostLayerBackground" Color="#FFEAE3D5" />
+  <SolidColorBrush x:Key="BeatBoardGhostCardBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="BeatBoardGhostTitleForeground" Color="#FF202020" />
+  <SolidColorBrush x:Key="BeatBoardGhostDescriptionForeground" Color="#FF3D3D3D" />
+
+  <SolidColorBrush x:Key="EditorBackground" Color="#FFEAE3D5" />
+  <SolidColorBrush x:Key="EditorPageBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="EditorPageBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="EditorPageShadow" Color="#05202020" />
+  <SolidColorBrush x:Key="EditorForeground" Color="#FF202020" />
+  <SolidColorBrush x:Key="EditorSelection" Color="#FFF0D3BA" />
+  <SolidColorBrush x:Key="EditorCaret" Color="#FF903909" />
+
+  <SolidColorBrush x:Key="GoalSuccessBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="GoalSuccessBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="GoalSuccessForeground" Color="#FF903909" />
+  <SolidColorBrush x:Key="GoalValueText" Color="#FF202020" />
+  <SolidColorBrush x:Key="GoalLabelText" Color="#FF676767" />
+  <SolidColorBrush x:Key="GoalOverallBackground" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="GoalOverallBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="DestructiveBackground" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="DestructiveBorder" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="DestructiveForeground" Color="#FF903909" />
+
+  <Style TargetType="ToolTip">
+    <Setter Property="Background" Value="{DynamicResource SurfaceRaisedBackground}" />
+    <Setter Property="Foreground" Value="{DynamicResource HeaderText}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="10,6" />
+    <Setter Property="HasDropShadow" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToolTip">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="8"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <SolidColorBrush x:Key="HierarchyIndicatorBrush" Color="#FF903909" />
+  <SolidColorBrush x:Key="WorkspaceHierarchyIndentBrush" Color="#FFEAE3D5" />
+  <SolidColorBrush x:Key="ReferencePanelBackgroundBrush" Color="#FFF5EFE3" />
+  <SolidColorBrush x:Key="ReferenceCardBackgroundBrush" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="ReferenceBorderBrush" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="ReferenceHeaderBrush" Color="#FF202020" />
+  <SolidColorBrush x:Key="ReferenceBodyBrush" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="ReferenceMutedBrush" Color="#FF676767" />
+  <!-- Syntax chip colours: original values preserved per constraint -->
+  <SolidColorBrush x:Key="SyntaxBlueBrush" Color="#FF569CD6" />
+  <SolidColorBrush x:Key="SyntaxOrangeBrush" Color="#FFCE9178" />
+  <SolidColorBrush x:Key="SyntaxGreenBrush" Color="#FF4EC9B0" />
+  <SolidColorBrush x:Key="CopyButtonBackgroundBrush" Color="#FFFAEF" />
+  <SolidColorBrush x:Key="CopyButtonBorderBrush" Color="#FF3D3D3D" />
+  <SolidColorBrush x:Key="CopyButtonHoverBrush" Color="#FFF0EAE1" />
+</ResourceDictionary>
