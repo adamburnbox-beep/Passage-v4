@@ -2,10 +2,25 @@
   "commands": [
     {
       "id": "16b3532f-2fd4-4936-8b7b-904ff6fa45ef",
-      "label": "Run Passage",
+      "label": "Run Passage csproj",
       "customCommand": "dotnet run --project \"Passage/Passage.App/Passage.App.csproj\"",
-      "icon": "play",
+      "icon": "refresh",
       "notes": "Opens the Passage proj file",
+      "terminalMode": "reuse"
+    },
+    {
+      "id": "98e301c2-e8d9-48c4-a8bd-d561834690d1",
+      "label": "Publish exe",
+      "customCommand": "cd \"C:\\Users\\arosa\\Downloads\\Passage Screenwriting Software - v3\" dotnet publish -c Release -r win-x64 --self-contained true",
+      "icon": "run",
+      "notes": "Command to republish the exe for the app",
+      "terminalMode": "reuse"
+    },
+    {
+      "id": "6c5b3312-3a23-4352-919c-4d7f2b294a75",
+      "label": "Publish exe and add to Desktop",
+      "customCommand": "# 1. Open VS Code/Notepad at your project root # 2. Make code changes # 3. RUN IN POWERSHELL: dotnet clean && dotnet publish -c Release -r win-x64 --self-contained true copy \"C:\\Users\\arosa\\Downloads\\Passage Screenwriting Software - v3\\Passage\\Passage.App\\bin\\Release\\net9.0-windows\\win-x64\\publish\\Passage.App.exe\" \"$env:USERPROFILE\\Desktop\\\"",
+      "icon": "play",
       "terminalMode": "reuse"
     }
   ],
