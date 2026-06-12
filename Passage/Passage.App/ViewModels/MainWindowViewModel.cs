@@ -20,6 +20,12 @@ using Passage.App.Services;
 
 namespace Passage.App.ViewModels;
 
+public enum WriteMode
+{
+    Screenplay,
+    Markdown
+}
+
 public partial class MainWindowViewModel : ViewModelBase
 {
     private static readonly GoalType[] GoalTypeOptions =
@@ -41,6 +47,22 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool _isBoardModeActive;
     private bool _suppressDirtyTracking;
     private bool _isDirty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsScreenplayMode))]
+    [NotifyPropertyChangedFor(nameof(ModeStatusText))]
+    private WriteMode _currentMode = WriteMode.Screenplay;
+
+    public bool IsScreenplayMode => CurrentMode == WriteMode.Screenplay;
+    public string ModeStatusText => CurrentMode == WriteMode.Screenplay ? "MODE: SCREENPLAY" : "MODE: MARKDOWN";
+
+    [ObservableProperty] private int _currentLineNumber = 1;
+    [ObservableProperty] private string _currentElementType = "Action";
+    [ObservableProperty] private string _currentElementText = string.Empty;
+    [ObservableProperty] private string _statusMessage = "Ready";
+
+    public string EnterContinuationText => "NewLine";
+    public string ActiveZoomDisplayText => $"{(int)Math.Round(EditorZoomScale * 100)}%";
 
     // Services and parser
     private readonly DispatcherTimer _refreshTimer;
@@ -90,6 +112,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private ObservableCollection<OutlineNodeViewModel> _notesRoots = new();
     [ObservableProperty] private ObservableCollection<OutlineNodeViewModel> _outlineNodes = new();
     [ObservableProperty] private int? _selectedOutlineLineNumber;
+    [ObservableProperty] private ObservableCollection<PreviewPageViewModel> _previewPages = new();
 
     // Scratchpad fields
     [ObservableProperty] private ObservableCollection<ScreenplayElement> _scratchpadElements = new();
@@ -173,7 +196,13 @@ public partial class MainWindowViewModel : ViewModelBase
     public double EditorZoomScale
     {
         get => _editorZoomScale;
-        set => SetProperty(ref _editorZoomScale, value);
+        set
+        {
+            if (SetProperty(ref _editorZoomScale, value))
+            {
+                OnPropertyChanged(nameof(ActiveZoomDisplayText));
+            }
+        }
     }
 
     public bool IsBoardModeActive
@@ -361,6 +390,7 @@ public partial class MainWindowViewModel : ViewModelBase
             FileTypeFilter = new[]
             {
                 new FilePickerFileType("Fountain Files") { Patterns = new[] { "*.fountain" } },
+                new FilePickerFileType("Markdown Files") { Patterns = new[] { "*.md" } },
                 new FilePickerFileType("All Files") { Patterns = new[] { "*.*" } }
             }
         });
@@ -373,7 +403,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 using var stream = await file.OpenReadAsync();
                 using var reader = new StreamReader(stream);
                 var text = await reader.ReadToEndAsync();
-                
+
                 _suppressDirtyTracking = true;
                 try
                 {
@@ -381,6 +411,17 @@ public partial class MainWindowViewModel : ViewModelBase
                     _currentFilePath = file.Path.LocalPath;
                     IsDirty = false;
                     ResetSessionGoal();
+
+                    // Auto-detect mode based on file extension
+                    var ext = Path.GetExtension(_currentFilePath);
+                    if (string.Equals(ext, ".md", StringComparison.OrdinalIgnoreCase))
+                    {
+                        CurrentMode = WriteMode.Markdown;
+                    }
+                    else
+                    {
+                        CurrentMode = WriteMode.Screenplay;
+                    }
                 }
                 finally
                 {
@@ -420,14 +461,16 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_window == null) return;
 
+        var defaultExt = CurrentMode == WriteMode.Markdown ? ".md" : ".fountain";
+        var fileTypeChoices = CurrentMode == WriteMode.Markdown
+            ? new[] { new FilePickerFileType("Markdown Files") { Patterns = new[] { "*.md" } } }
+            : new[] { new FilePickerFileType("Fountain Files") { Patterns = new[] { "*.fountain" } } };
+
         var file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Save Screenplay",
-            DefaultExtension = ".fountain",
-            FileTypeChoices = new[]
-            {
-                new FilePickerFileType("Fountain Files") { Patterns = new[] { "*.fountain" } }
-            }
+            DefaultExtension = defaultExt,
+            FileTypeChoices = fileTypeChoices
         });
 
         if (file != null)
@@ -619,16 +662,16 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var newId = Guid.NewGuid();
         var lines = (EditorContent ?? string.Empty).Replace("\r\n", "\n").Split('\n').ToList();
-        
+
         var newCardLines = new List<string>
         {
             "",
             $". New Scene [[id:{newId}]]",
             "= Click the pencil to edit. Double-click to locate in script."
         };
-        
+
         lines.AddRange(newCardLines);
-        
+
         _suppressDirtyTracking = true;
         try
         {
@@ -674,7 +717,7 @@ public partial class MainWindowViewModel : ViewModelBase
         card.Description = card.EditingDescription;
         card.Type = card.EditingType;
         card.IsEditing = false;
-        
+
         UpdateCardInScript(card);
     }
 
@@ -765,7 +808,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             lines.RemoveRange(startLineIdx, Math.Min(countToRemove, lines.Count - startLineIdx));
             lines.InsertRange(startLineIdx, replacementLines);
-            
+
             _suppressDirtyTracking = true;
             try
             {
@@ -781,7 +824,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [RelayCommand]
     private void ClassifyAsAction() => SetLineTypeOverride(ScreenplayElementType.Action);
-    
+
     [RelayCommand]
     private void ClassifyAsSceneHeading() => SetLineTypeOverride(ScreenplayElementType.SceneHeading);
 
@@ -809,10 +852,10 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 var caretIndex = textBox.CaretIndex;
                 var text = textBox.Text ?? "";
-                
+
                 int lineNumber = GetLineNumberFromCaretIndex(text, caretIndex);
                 _lineTypeOverrides[lineNumber] = type;
-                
+
                 OnContentChanged();
             }
         }
@@ -930,9 +973,33 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Export(IExporter? exporter)
+    private async Task Export(IExporter? exporter)
     {
-        if (exporter == null) return;
+        if (exporter == null || _window == null) return;
+
+        var file = await _window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = $"Export to {exporter.DisplayName}",
+            DefaultExtension = exporter.DefaultExtension,
+            FileTypeChoices = new[]
+            {
+                new FilePickerFileType($"{exporter.DisplayName} Files") { Patterns = new[] { $"*{exporter.DefaultExtension}" } }
+            }
+        });
+
+        if (file != null)
+        {
+            try
+            {
+                exporter.Export(_lastParsed, file.Path.LocalPath);
+                StatusMessage = $"Exported to {file.Name}";
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Export failed: {ex.Message}";
+                System.Diagnostics.Debug.WriteLine($"Error exporting: {ex.Message}");
+            }
+        }
     }
 
     // Scratchpad deletion command
@@ -1031,6 +1098,7 @@ public partial class MainWindowViewModel : ViewModelBase
         OutlineNodes = new ObservableCollection<OutlineNodeViewModel>(flatNodes.OrderBy(n => n.LineNumber));
 
         UpdateBeatBoardCards(parsed.Elements);
+        UpdatePreviewPages(parsed);
 
         OnPropertyChanged(nameof(HasOutlineItems));
         OnPropertyChanged(nameof(HasNoteItems));
@@ -1038,9 +1106,140 @@ public partial class MainWindowViewModel : ViewModelBase
         RefreshGoalState();
     }
 
+    private void UpdatePreviewPages(ParsedScreenplay screenplay)
+    {
+        var (titlePages, bodyPages) = ScreenplayLayoutBuilder.BuildPages(screenplay, IsScreenplayMode);
+        var viewModels = new List<PreviewPageViewModel>();
+
+        // Process title pages
+        foreach (var page in titlePages)
+        {
+            var pageVm = new PreviewPageViewModel
+            {
+                PageNumberLabel = string.Empty
+            };
+
+            double y = ScreenplayLayoutBuilder.MarginTop;
+            foreach (var line in page.Lines)
+            {
+                if (!line.IsBlank)
+                {
+                    var resolvedX = ComputeWpfX(line);
+                    pageVm.Lines.Add(new PreviewLineViewModel
+                    {
+                        Text = line.Text,
+                        X = resolvedX,
+                        Y = y,
+                        IsBold = line.Style == LayoutTextStyle.LeftBold || line.Style == LayoutTextStyle.CenterWithinBodyBold
+                    });
+                }
+                y += ScreenplayLayoutBuilder.LineHeight;
+            }
+
+            viewModels.Add(pageVm);
+        }
+
+        // Process body pages
+        foreach (var page in bodyPages)
+        {
+            var pageVm = new PreviewPageViewModel
+            {
+                PageNumberLabel = page.PageNumber > 1 ? $"{page.PageNumber}." : string.Empty
+            };
+
+            if (page.PageNumber > 1)
+            {
+                var pageNumText = $"{page.PageNumber}.";
+                var pageNumLine = new LayoutLine(pageNumText, LayoutTextStyle.RightWithinBody, 0.0);
+                var resolvedX = ComputeWpfX(pageNumLine);
+                pageVm.Lines.Add(new PreviewLineViewModel
+                {
+                    Text = pageNumText,
+                    X = resolvedX,
+                    Y = ScreenplayLayoutBuilder.PageNumberTopMargin,
+                    IsBold = false
+                });
+            }
+
+            double y = ScreenplayLayoutBuilder.MarginTop;
+            foreach (var line in page.Lines)
+            {
+                if (!line.IsBlank)
+                {
+                    var resolvedX = ComputeWpfX(line);
+                    pageVm.Lines.Add(new PreviewLineViewModel
+                    {
+                        Text = line.Text,
+                        X = resolvedX,
+                        Y = y,
+                        IsBold = line.Style == LayoutTextStyle.LeftBold || line.Style == LayoutTextStyle.CenterWithinBodyBold
+                    });
+                }
+                y += ScreenplayLayoutBuilder.LineHeight;
+            }
+
+            viewModels.Add(pageVm);
+        }
+
+        PreviewPages = new ObservableCollection<PreviewPageViewModel>(viewModels);
+    }
+
+    [RelayCommand]
+    private void ToggleWriteMode()
+    {
+        CurrentMode = CurrentMode == WriteMode.Screenplay ? WriteMode.Markdown : WriteMode.Screenplay;
+        RefreshParsedDocument();
+    }
+
+    public void UpdateCaretStatus(int caretIndex)
+    {
+        var text = EditorContent ?? string.Empty;
+        if (caretIndex < 0 || caretIndex > text.Length) return;
+
+        int line = 1;
+        for (int i = 0; i < caretIndex && i < text.Length; i++)
+        {
+            if (text[i] == '\n') line++;
+        }
+        CurrentLineNumber = line;
+
+        if (_lastParsed != null && IsScreenplayMode)
+        {
+            var element = _lastParsed.Elements.FirstOrDefault(e => e.LineIndex <= line - 1 && line - 1 <= e.EndLineIndex);
+            if (element != null)
+            {
+                CurrentElementType = element.Type.ToString();
+                CurrentElementText = element.Text;
+            }
+            else
+            {
+                CurrentElementType = "Action";
+                CurrentElementText = string.Empty;
+            }
+        }
+        else
+        {
+            CurrentElementType = "Action";
+            CurrentElementText = string.Empty;
+        }
+    }
+
+    private static double ComputeWpfX(LayoutLine line)
+    {
+        var usableWidth = ScreenplayLayoutBuilder.PageWidth - ScreenplayLayoutBuilder.MarginLeft - ScreenplayLayoutBuilder.MarginRight;
+        var lineWidth = Math.Min(usableWidth, Math.Max(1, line.Text.Length) * ScreenplayLayoutBuilder.CharWidth);
+
+        return line.Style switch
+        {
+            LayoutTextStyle.CenterWithinBody or LayoutTextStyle.CenterWithinBodyBold => ScreenplayLayoutBuilder.MarginLeft + Math.Max(0, (usableWidth - lineWidth) / 2),
+            LayoutTextStyle.RightWithinBody => ScreenplayLayoutBuilder.MarginLeft + Math.Max(0, usableWidth - lineWidth),
+            _ => line.X
+        };
+    }
+
     private void UpdateBeatBoardCards(IReadOnlyList<ScreenplayElement> elements)
     {
-        var activeElements = elements.Where(e => !e.IsSuppressed && 
+        var activeElements = elements.Where(e => !e.IsSuppressed &&
             (e.Type is ScreenplayElementType.Section or ScreenplayElementType.SceneHeading or ScreenplayElementType.Note)).ToList();
 
         var existingById = new Dictionary<Guid, BeatBoardCardViewModel>();
@@ -1051,7 +1250,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 existingById.Add(c.Id, c);
             }
         }
-        
+
         var newCards = new List<BeatBoardCardViewModel>();
         foreach (var element in activeElements)
         {
@@ -1593,7 +1792,7 @@ public partial class MainWindowViewModel : ViewModelBase
         for (int i = 0; i < elementList.Count; i++)
         {
             var element = elementList[i];
-            
+
             if (element.Type is ScreenplayElementType.Section or ScreenplayElementType.SceneHeading or ScreenplayElementType.Note)
             {
                 var bodyLines = new List<string>();
@@ -1611,7 +1810,7 @@ public partial class MainWindowViewModel : ViewModelBase
                         break;
                     }
                 }
-                
+
                 element.BodyText = bodyLines.Count > 0 ? string.Join("\n", bodyLines) : null;
             }
         }
@@ -1620,7 +1819,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private static string StripGuidComment(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return text;
-        
+
         var idMatch = System.Text.RegularExpressions.Regex.Match(text, @"\s*\[\[id:[a-f\d\-]+\]\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         if (idMatch.Success)
         {
@@ -1832,7 +2031,7 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             _currentFilePath = doc.FilePath ?? string.Empty;
-            
+
             if (!doc.IsDirty && !string.IsNullOrWhiteSpace(doc.FilePath) && File.Exists(doc.FilePath))
             {
                 EditorContent = File.ReadAllText(doc.FilePath);

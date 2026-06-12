@@ -40,7 +40,7 @@ public static class ScreenplayLayoutBuilder
     private static readonly int MaxLinesPerBodyPage = (int)Math.Floor((PageHeight - MarginTop - MarginBottom) / LineHeight);
     private static readonly int MaxLinesPerTitlePage = MaxLinesPerBodyPage;
 
-    public static (List<LayoutPage> titlePages, List<LayoutPage> bodyPages) BuildPages(ParsedScreenplay screenplay)
+    public static (List<LayoutPage> titlePages, List<LayoutPage> bodyPages) BuildPages(ParsedScreenplay screenplay, bool isScreenplayMode = true)
     {
         var titlePages = new List<LayoutPage>();
         var bodyPages = new List<LayoutPage>();
@@ -55,7 +55,7 @@ public static class ScreenplayLayoutBuilder
             }
         }
 
-        var bodyLines = BuildBodyLines(screenplay.Elements);
+        var bodyLines = BuildBodyLines(screenplay.Elements, isScreenplayMode);
         int bodyPageNum = 1;
         var paginatedBody = Paginate(bodyLines, MaxLinesPerBodyPage).ToList();
         
@@ -144,31 +144,44 @@ public static class ScreenplayLayoutBuilder
         return lines;
     }
 
-    private static List<LayoutLine> BuildBodyLines(IReadOnlyList<ScreenplayElement> elements)
+    private static List<LayoutLine> BuildBodyLines(IReadOnlyList<ScreenplayElement> elements, bool isScreenplayMode)
     {
         var lines = new List<LayoutLine>();
-        var renderableBlocks = BuildRenderableBlocks(elements);
+        var renderableBlocks = BuildRenderableBlocks(elements, isScreenplayMode);
 
         if (renderableBlocks.Count == 0)
         {
             return lines;
         }
 
-        AddBlankLines(lines, GetBlankLinesBefore(renderableBlocks[0].Type));
+        if (isScreenplayMode)
+        {
+            AddBlankLines(lines, GetBlankLinesBefore(renderableBlocks[0].Type));
+        }
 
         RenderBlock? previous = null;
         foreach (var block in renderableBlocks)
         {
             if (previous is not null)
             {
-                AddBlankLines(lines, GetGapBlankLines(previous.Value.Type, block.Type));
+                if (isScreenplayMode)
+                {
+                    AddBlankLines(lines, GetGapBlankLines(previous.Value.Type, block.Type));
+                }
+                else
+                {
+                    AddBlankLines(lines, 1);
+                }
             }
 
             AddWrappedBlock(lines, block.Text, block.Style, block.X, block.MaxChars);
             previous = block;
         }
 
-        AddBlankLines(lines, GetBlankLinesAfter(renderableBlocks[^1].Type));
+        if (isScreenplayMode)
+        {
+            AddBlankLines(lines, GetBlankLinesAfter(renderableBlocks[^1].Type));
+        }
         return lines;
     }
 
@@ -181,14 +194,14 @@ public static class ScreenplayLayoutBuilder
         }
     }
 
-    private static List<RenderBlock> BuildRenderableBlocks(IReadOnlyList<ScreenplayElement> elements)
+    private static List<RenderBlock> BuildRenderableBlocks(IReadOnlyList<ScreenplayElement> elements, bool isScreenplayMode)
     {
         var blocks = new List<RenderBlock>(elements.Count);
         foreach (var element in elements)
         {
             if (element is NoteElement or BoneyardElement or SectionElement or SynopsisElement) continue;
 
-            if (TryCreateRenderableBlock(element, out var block))
+            if (TryCreateRenderableBlock(element, isScreenplayMode, out var block))
             {
                 blocks.Add(block);
             }
@@ -196,7 +209,7 @@ public static class ScreenplayLayoutBuilder
         return blocks;
     }
 
-    private static bool TryCreateRenderableBlock(ScreenplayElement element, out RenderBlock block)
+    private static bool TryCreateRenderableBlock(ScreenplayElement element, bool isScreenplayMode, out RenderBlock block)
     {
         block = default;
         string text;
@@ -204,50 +217,60 @@ public static class ScreenplayLayoutBuilder
         double x;
         int maxChars;
 
-        switch (element)
+        if (!isScreenplayMode)
         {
-            case SceneHeadingElement sceneHeading:
-                text = FountainMarkup.StripOmissions(sceneHeading.Text).Trim().ToUpperInvariant();
-                style = LayoutTextStyle.LeftBold;
-                x = MarginLeft;
-                maxChars = ScreenplayFormatting.ActionWrapChars;
-                break;
-            case ActionElement action:
-                text = FountainMarkup.StripOmissions(action.Text);
-                style = LayoutTextStyle.Left;
-                x = MarginLeft;
-                maxChars = ScreenplayFormatting.ActionWrapChars;
-                break;
-            case CharacterElement character:
-                text = FountainMarkup.StripOmissions(character.CharacterName).ToUpperInvariant();
-                style = LayoutTextStyle.Left;
-                x = MarginLeft + CharacterIndent;
-                maxChars = ScreenplayFormatting.CharacterWrapChars;
-                break;
-            case ParentheticalElement parenthetical:
-                text = FountainMarkup.StripOmissions($"({parenthetical.Text})");
-                style = LayoutTextStyle.Left;
-                x = MarginLeft + ParentheticalIndent;
-                maxChars = ScreenplayFormatting.ParentheticalWrapChars;
-                break;
-            case DialogueElement dialogue:
-                text = FountainMarkup.StripOmissions(dialogue.Text);
-                style = LayoutTextStyle.Left;
-                x = MarginLeft + DialogueIndent;
-                maxChars = ScreenplayFormatting.DialogueWrapChars;
-                break;
-            case TransitionElement transition:
-                text = FountainMarkup.StripOmissions(transition.Text).ToUpperInvariant();
-                style = LayoutTextStyle.RightWithinBody;
-                x = 0.0;
-                maxChars = ScreenplayFormatting.TransitionWrapChars;
-                break;
-            default:
-                text = FountainMarkup.StripOmissions(element.Text);
-                style = LayoutTextStyle.Left;
-                x = MarginLeft;
-                maxChars = ScreenplayFormatting.ActionWrapChars;
-                break;
+            text = FountainMarkup.StripOmissions(element.Text);
+            style = LayoutTextStyle.Left;
+            x = MarginLeft;
+            maxChars = ScreenplayFormatting.ActionWrapChars;
+        }
+        else
+        {
+            switch (element)
+            {
+                case SceneHeadingElement sceneHeading:
+                    text = FountainMarkup.StripOmissions(sceneHeading.Text).Trim().ToUpperInvariant();
+                    style = LayoutTextStyle.LeftBold;
+                    x = MarginLeft;
+                    maxChars = ScreenplayFormatting.ActionWrapChars;
+                    break;
+                case ActionElement action:
+                    text = FountainMarkup.StripOmissions(action.Text);
+                    style = LayoutTextStyle.Left;
+                    x = MarginLeft;
+                    maxChars = ScreenplayFormatting.ActionWrapChars;
+                    break;
+                case CharacterElement character:
+                    text = FountainMarkup.StripOmissions(character.CharacterName).ToUpperInvariant();
+                    style = LayoutTextStyle.Left;
+                    x = MarginLeft + CharacterIndent;
+                    maxChars = ScreenplayFormatting.CharacterWrapChars;
+                    break;
+                case ParentheticalElement parenthetical:
+                    text = FountainMarkup.StripOmissions($"({parenthetical.Text})");
+                    style = LayoutTextStyle.Left;
+                    x = MarginLeft + ParentheticalIndent;
+                    maxChars = ScreenplayFormatting.ParentheticalWrapChars;
+                    break;
+                case DialogueElement dialogue:
+                    text = FountainMarkup.StripOmissions(dialogue.Text);
+                    style = LayoutTextStyle.Left;
+                    x = MarginLeft + DialogueIndent;
+                    maxChars = ScreenplayFormatting.DialogueWrapChars;
+                    break;
+                case TransitionElement transition:
+                    text = FountainMarkup.StripOmissions(transition.Text).ToUpperInvariant();
+                    style = LayoutTextStyle.RightWithinBody;
+                    x = 0.0;
+                    maxChars = ScreenplayFormatting.TransitionWrapChars;
+                    break;
+                default:
+                    text = FountainMarkup.StripOmissions(element.Text);
+                    style = LayoutTextStyle.Left;
+                    x = MarginLeft;
+                    maxChars = ScreenplayFormatting.ActionWrapChars;
+                    break;
+            }
         }
 
         if (string.IsNullOrWhiteSpace(text)) return false;

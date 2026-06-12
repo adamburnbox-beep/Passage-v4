@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using Passage.Parser;
 using Passage.Core;
+using Passage.Export;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Passage.Tests;
@@ -24,6 +25,8 @@ public class Program
         failures += RunTest("Test TextAnalysis Helper Methods", p.TestTextAnalysisHelperMethods);
         failures += RunTest("Test VM Instantiation", p.TestVMInstantiation);
         failures += RunTest("Test VM Drag and Drop Reordering", p.TestVMDragAndDropReordering);
+        failures += RunTest("Test Markdown Mode Layout", p.TestMarkdownModeLayout);
+        failures += RunTest("Test Live Formatting Updates", p.TestLiveFormattingUpdates);
 
         Console.WriteLine("\n=== Test Run Completed ===");
         if (failures == 0)
@@ -83,6 +86,23 @@ public class Program
         Assert(screenplay.Elements[1] is ActionElement, "Second element should be ActionElement");
         var action = (ActionElement)screenplay.Elements[1];
         Assert(action.Text == "This is action text.", $"Incorrect action text: '{action.Text}'");
+
+        // Test lowercase scene heading
+        var lowercaseText = "int. coffee shop - day\n\nThis is action text.";
+        var lowercaseScreenplay = parser.Parse(lowercaseText);
+        Assert(lowercaseScreenplay.Elements.Count == 2, $"Expected 2 elements for lowercase, got {lowercaseScreenplay.Elements.Count}");
+        Assert(lowercaseScreenplay.Elements[0] is SceneHeadingElement, "First lowercase element should be SceneHeadingElement");
+        var lowercaseHeading = (SceneHeadingElement)lowercaseScreenplay.Elements[0];
+        Assert(lowercaseHeading.Text.Equals("int. coffee shop - day", StringComparison.OrdinalIgnoreCase), $"Incorrect lowercase heading text: '{lowercaseHeading.Text}'");
+
+        // Test slash and spaceless scene headings
+        var complexText = "INT./EXT. CAR - MOVING - DAY\n\nint.room - night";
+        var complexScreenplay = parser.Parse(complexText);
+        Assert(complexScreenplay.Elements.Count == 2, $"Expected 2 elements, got {complexScreenplay.Elements.Count}");
+        Assert(complexScreenplay.Elements[0] is SceneHeadingElement, "First complex element should be SceneHeadingElement");
+        Assert(complexScreenplay.Elements[0].Text == "INT./EXT. CAR - MOVING - DAY", $"Incorrect heading text: '{complexScreenplay.Elements[0].Text}'");
+        Assert(complexScreenplay.Elements[1] is SceneHeadingElement, "Second complex element should be SceneHeadingElement");
+        Assert(complexScreenplay.Elements[1].Text == "int.room - night", $"Incorrect heading text: '{complexScreenplay.Elements[1].Text}'");
     }
 
     [TestMethod]
@@ -155,6 +175,15 @@ public class Program
 
         var mixedcaseName = "Mary";
         Assert(!TextAnalysis.IsUppercaseLike(mixedcaseName), "Mary should not be uppercase like");
+
+        // New tests for slash/dot combinations and spaceless/false positives
+        Assert(TextAnalysis.LooksLikeSceneHeadingStart("INT./EXT ROOM - DAY".AsSpan()), "INT./EXT should be recognized");
+        Assert(TextAnalysis.LooksLikeSceneHeadingStart("ext/int.room - day".AsSpan()), "ext/int.room should be recognized (spaceless)");
+        Assert(TextAnalysis.LooksLikeSceneHeadingStart("int.room".AsSpan()), "int.room should be recognized (spaceless)");
+        
+        Assert(!TextAnalysis.LooksLikeSceneHeadingStart("integral".AsSpan()), "integral should not be recognized");
+        Assert(!TextAnalysis.LooksLikeSceneHeadingStart("extreme close up".AsSpan()), "extreme should not be recognized");
+        Assert(!TextAnalysis.LooksLikeSceneHeadingStart("interior design".AsSpan()), "interior should not be recognized");
     }
 
     [TestMethod]
@@ -215,5 +244,127 @@ public class Program
 
         Assert(vm.BeatBoardCards[1].Heading == "Scene 1", "Card 1 should be Scene 1 again after outline move");
         Assert(vm.BeatBoardCards[2].Heading == "Scene 2", "Card 2 should be Scene 2 again after outline move");
+    }
+
+    [TestMethod]
+    public void TestMarkdownModeLayout()
+    {
+        var text = "INT. COFFEE SHOP - DAY\n\nJOHN\nWhat are you doing?";
+        var parser = new FountainParser();
+        var screenplay = parser.Parse(text);
+
+        // Screenplay (default) Mode layout
+        var (spTitlePages, spBodyPages) = ScreenplayLayoutBuilder.BuildPages(screenplay, isScreenplayMode: true);
+        Assert(spBodyPages.Count > 0, "Expected body pages in Screenplay mode");
+        var spLines = spBodyPages[0].Lines;
+        
+        // Find dialogue line in screenplay layout - it should be indented (DialogueIndent = 72)
+        var spDiagLine = spLines.FirstOrDefault(l => l.Text.Equals("What are you doing?", StringComparison.OrdinalIgnoreCase));
+        Assert(spDiagLine.X > ScreenplayLayoutBuilder.MarginLeft, "Dialogue should be indented in screenplay mode");
+
+        // Markdown Mode layout
+        var (mdTitlePages, mdBodyPages) = ScreenplayLayoutBuilder.BuildPages(screenplay, isScreenplayMode: false);
+        Assert(mdBodyPages.Count > 0, "Expected body pages in Markdown mode");
+        var mdLines = mdBodyPages[0].Lines;
+
+        // Dialogue line in markdown layout should not be indented (X should equal MarginLeft)
+        var mdDiagLine = mdLines.FirstOrDefault(l => l.Text.Equals("What are you doing?", StringComparison.OrdinalIgnoreCase));
+        Assert(mdDiagLine.X == ScreenplayLayoutBuilder.MarginLeft, "Dialogue should not be indented in markdown mode");
+        
+        // Check character line too - in screenplay mode it is offset by CharacterIndent (144)
+        var spCharLine = spLines.FirstOrDefault(l => l.Text.Equals("JOHN", StringComparison.OrdinalIgnoreCase));
+        Assert(spCharLine.X > ScreenplayLayoutBuilder.MarginLeft, "Character name should be indented/centered in screenplay mode");
+        
+        var mdCharLine = mdLines.FirstOrDefault(l => l.Text.Equals("JOHN", StringComparison.OrdinalIgnoreCase));
+        Assert(mdCharLine.X == ScreenplayLayoutBuilder.MarginLeft, "Character name should not be indented in markdown mode");
+    }
+
+    [TestMethod]
+    public void TestLiveFormattingUpdates()
+    {
+        var vm = new Passage.App.ViewModels.MainWindowViewModel();
+
+        // 1. Initial State should be Screenplay Mode
+        Assert(vm.IsScreenplayMode, "Expected default mode to be Screenplay");
+
+        // 2. Input Fountain text
+        vm.EditorContent = "INT. COFFEE SHOP - DAY\n\nJOHN\n(smiling)\nWhat are you doing?";
+
+        // Manually trigger the throttled refresh via reflection
+        var refreshMethod = typeof(Passage.App.ViewModels.MainWindowViewModel)
+            .GetMethod("RefreshParsedDocument", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        if (refreshMethod == null) throw new Exception("RefreshParsedDocument method not found");
+        refreshMethod.Invoke(vm, null);
+
+        // 3. Verify page preview lines are formatted as screenplay (X positions should be offset from left margin)
+        Assert(vm.PreviewPages.Count > 0, "Expected generated preview pages");
+        var screenplayPage = vm.PreviewPages[0];
+        
+        var spHeading = screenplayPage.Lines.FirstOrDefault(l => l.Text.Equals("INT. COFFEE SHOP - DAY", StringComparison.OrdinalIgnoreCase));
+        var spChar = screenplayPage.Lines.FirstOrDefault(l => l.Text.Equals("JOHN", StringComparison.OrdinalIgnoreCase));
+        var spParen = screenplayPage.Lines.FirstOrDefault(l => l.Text.Equals("(smiling)", StringComparison.OrdinalIgnoreCase));
+        var spDiag = screenplayPage.Lines.FirstOrDefault(l => l.Text.Equals("What are you doing?", StringComparison.OrdinalIgnoreCase));
+
+        Assert(spHeading != null, "Scene Heading not found in preview");
+        Assert(spChar != null, "Character not found in preview");
+        Assert(spParen != null, "Parenthetical not found in preview");
+        Assert(spDiag != null, "Dialogue not found in preview");
+
+        Assert(spHeading!.X == ScreenplayLayoutBuilder.MarginLeft, "Scene Heading should start at Left Margin");
+        Assert(spChar!.X > ScreenplayLayoutBuilder.MarginLeft, "Character should be indented from Left Margin");
+        Assert(spParen!.X > ScreenplayLayoutBuilder.MarginLeft, "Parenthetical should be indented from Left Margin");
+        Assert(spDiag!.X > ScreenplayLayoutBuilder.MarginLeft, "Dialogue should be indented from Left Margin");
+
+        // 4. Toggle Write Mode to Markdown
+        vm.ToggleWriteModeCommand.Execute(null);
+        Assert(!vm.IsScreenplayMode, "Expected mode to toggle to Markdown");
+
+        // Refresh again to update the preview pages list in test environment
+        refreshMethod.Invoke(vm, null);
+
+        // 5. Verify all preview elements are now left-aligned in Markdown Mode (X == Left Margin)
+        var markdownPage = vm.PreviewPages[0];
+        var mdHeading = markdownPage.Lines.FirstOrDefault(l => l.Text.Equals("INT. COFFEE SHOP - DAY", StringComparison.OrdinalIgnoreCase));
+        var mdChar = markdownPage.Lines.FirstOrDefault(l => l.Text.Equals("JOHN", StringComparison.OrdinalIgnoreCase));
+        var mdParen = markdownPage.Lines.FirstOrDefault(l => l.Text.Equals("smiling", StringComparison.OrdinalIgnoreCase));
+        var mdDiag = markdownPage.Lines.FirstOrDefault(l => l.Text.Equals("What are you doing?", StringComparison.OrdinalIgnoreCase));
+
+        Assert(mdHeading != null, "Scene Heading not found in markdown preview");
+        Assert(mdChar != null, "Character not found in markdown preview");
+        Assert(mdParen != null, "Parenthetical not found in markdown preview");
+        Assert(mdDiag != null, "Dialogue not found in markdown preview");
+
+        Assert(mdHeading!.X == ScreenplayLayoutBuilder.MarginLeft, "Scene Heading should start at Left Margin in Markdown");
+        Assert(mdChar!.X == ScreenplayLayoutBuilder.MarginLeft, "Character should start at Left Margin in Markdown");
+        Assert(mdParen!.X == ScreenplayLayoutBuilder.MarginLeft, "Parenthetical should start at Left Margin in Markdown");
+        Assert(mdDiag!.X == ScreenplayLayoutBuilder.MarginLeft, "Dialogue should start at Left Margin in Markdown");
+
+        // 6. Test updating text in Markdown mode
+        vm.EditorContent = "INT. COFFEE SHOP - DAY\n\nThis is a standard markdown document paragraph.";
+        refreshMethod.Invoke(vm, null);
+
+        var mdPage2 = vm.PreviewPages[0];
+        var mdHeading2 = mdPage2.Lines.FirstOrDefault(l => l.Text.Equals("INT. COFFEE SHOP - DAY", StringComparison.OrdinalIgnoreCase));
+        var mdPara = mdPage2.Lines.FirstOrDefault(l => l.Text.Equals("This is a standard markdown document paragraph.", StringComparison.OrdinalIgnoreCase));
+
+        Assert(mdHeading2 != null, "Scene Heading not found after update");
+        Assert(mdPara != null, "Paragraph not found after update");
+        Assert(mdHeading2!.X == ScreenplayLayoutBuilder.MarginLeft, "Heading should be left-aligned");
+        Assert(mdPara!.X == ScreenplayLayoutBuilder.MarginLeft, "Paragraph should be left-aligned");
+
+        // 7. Toggle back to Screenplay Mode
+        vm.ToggleWriteModeCommand.Execute(null);
+        Assert(vm.IsScreenplayMode, "Expected mode to toggle back to Screenplay");
+        refreshMethod.Invoke(vm, null);
+
+        var spPage2 = vm.PreviewPages[0];
+        var spHeading2 = spPage2.Lines.FirstOrDefault(l => l.Text.Equals("INT. COFFEE SHOP - DAY", StringComparison.OrdinalIgnoreCase));
+        var spPara = spPage2.Lines.FirstOrDefault(l => l.Text.Equals("This is a standard markdown document paragraph.", StringComparison.OrdinalIgnoreCase));
+
+        Assert(spHeading2 != null, "Scene Heading not found after toggle back");
+        Assert(spPara != null, "Action not found after toggle back");
+
+        Assert(spHeading2!.X == ScreenplayLayoutBuilder.MarginLeft, "Heading should start at Left Margin");
+        Assert(spPara!.X == ScreenplayLayoutBuilder.MarginLeft, "Action paragraph should start at Left Margin");
     }
 }

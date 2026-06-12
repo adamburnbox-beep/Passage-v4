@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Passage.App.ViewModels"
         xmlns:views="using:Passage.App.Views"
+        xmlns:export="using:Passage.Export"
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -41,10 +42,14 @@
                 <MenuItem Header="Save _As..." Command="{Binding SaveAsCommand}" />
                 <MenuItem Header="_Close" Command="{Binding CloseCommand}" />
                 <Separator />
-                <MenuItem Header="_Export">
-                    <MenuItem.ItemsSource>
-                        <Binding Path="AvailableExporters" />
-                    </MenuItem.ItemsSource>
+                <MenuItem Header="_Export" ItemsSource="{Binding AvailableExporters}">
+                    <MenuItem.Styles>
+                        <Style Selector="MenuItem" x:DataType="export:IExporter" x:CompileBindings="False">
+                            <Setter Property="Header" Value="{Binding DisplayName}" />
+                            <Setter Property="Command" Value="{Binding $parent[Window].DataContext.ExportCommand}" />
+                            <Setter Property="CommandParameter" Value="{Binding}" />
+                        </Style>
+                    </MenuItem.Styles>
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="E_xit" Command="{Binding ExitCommand}" />
@@ -97,11 +102,21 @@
                     Padding="10,5"
                     Margin="0,0,6,0"
                     MinWidth="86" />
-            <Button Command="{Binding ExportCommand}"
-                    Content="Export"
+            <Button Content="Export"
                     Padding="10,5"
                     Margin="0,0,6,0"
-                    MinWidth="86" />
+                    MinWidth="86">
+                <Button.Styles>
+                    <Style Selector="MenuItem" x:DataType="export:IExporter" x:CompileBindings="False">
+                        <Setter Property="Header" Value="{Binding DisplayName}" />
+                        <Setter Property="Command" Value="{Binding $parent[Window].DataContext.ExportCommand}" />
+                        <Setter Property="CommandParameter" Value="{Binding}" />
+                    </Style>
+                </Button.Styles>
+                <Button.Flyout>
+                    <MenuFlyout ItemsSource="{Binding AvailableExporters}" />
+                </Button.Flyout>
+            </Button>
             <Button Command="{Binding EditTitlePageCommand}"
                     Content="Title Page"
                     Padding="10,5"
@@ -113,6 +128,40 @@
                     Margin="0,0,6,0"
                     MinWidth="86" />
         </StackPanel>
+
+        <!-- Status Bar -->
+        <Border DockPanel.Dock="Bottom"
+                Background="{DynamicResource SurfaceBackground}"
+                BorderBrush="{DynamicResource SurfaceBorder}"
+                BorderThickness="0,1,0,0"
+                Padding="16,7">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="{Binding StatusMessage}"
+                           Foreground="{DynamicResource MutedText}"
+                           FontSize="12"
+                           TextTrimming="CharacterEllipsis" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Line " Foreground="{DynamicResource SecondaryText}" FontSize="12" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CurrentLineNumber}" Foreground="{DynamicResource WindowForeground}" FontSize="12" />
+                    <TextBlock Text="  Type " Foreground="{DynamicResource SecondaryText}" FontSize="12" FontWeight="SemiBold" Margin="10,0,0,0" />
+                    <TextBlock Text="{Binding CurrentElementType}" Foreground="{DynamicResource WindowForeground}" FontSize="12" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Zoom " Foreground="{DynamicResource SecondaryText}" FontWeight="SemiBold" FontSize="12" Margin="0,0,4,0" />
+                    <TextBlock Text="{Binding ActiveZoomDisplayText}" Foreground="{DynamicResource WindowForeground}" FontSize="12" Margin="0,0,12,0" />
+                    <TextBlock Text="{Binding ModeStatusText}" Foreground="{DynamicResource WindowForeground}" FontWeight="SemiBold" FontSize="12" />
+                </StackPanel>
+            </Grid>
+        </Border>
 
         <!-- Main Workspace Layout Grid -->
         <Grid Name="MainLayoutGrid">
@@ -532,6 +581,58 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </Grid>
+                </TabItem>
+
+                <TabItem Header="Page Preview">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Background="{DynamicResource SurfaceBackground}">
+                        <ItemsControl ItemsSource="{Binding PreviewPages}" Margin="0,20">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Vertical" Spacing="25" HorizontalAlignment="Center" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PreviewPageViewModel">
+                                    <Border Width="612"
+                                            Height="792"
+                                            Background="{DynamicResource SurfaceRaisedBackground}"
+                                            BorderBrush="{DynamicResource EditorPageBorder}"
+                                            BorderThickness="1"
+                                            CornerRadius="2"
+                                            BoxShadow="0 4 12 0 #20000000"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Top">
+                                        <Canvas Width="612" Height="792">
+                                            <ItemsControl Classes="page-lines" ItemsSource="{Binding Lines}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <Canvas Width="612" Height="792" Background="Transparent" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:PreviewLineViewModel">
+                                                        <TextBlock Text="{Binding Text}"
+                                                                   FontFamily="Courier Prime, Courier New, Courier, monospace"
+                                                                   FontSize="12"
+                                                                   FontWeight="{Binding Weight}"
+                                                                   Foreground="{DynamicResource EditorForeground}" />
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                                <ItemsControl.Styles>
+                                                    <Style Selector="ContentPresenter" x:DataType="vm:PreviewLineViewModel">
+                                                        <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                                        <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                                    </Style>
+                                                </ItemsControl.Styles>
+                                            </ItemsControl>
+                                        </Canvas>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </TabItem>
             </TabControl>
 

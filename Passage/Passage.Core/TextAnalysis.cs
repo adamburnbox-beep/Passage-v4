@@ -10,11 +10,14 @@ public static class TextAnalysis
         "EXT.",
         "INT/EXT",
         "INT/EXT.",
+        "INT./EXT",
         "INT./EXT.",
         "EXT/INT",
         "EXT/INT.",
+        "EXT./INT",
         "EXT./INT.",
         "I/E",
+        "I/E.",
         "I.E.",
         "EST",
         "EST."
@@ -134,6 +137,14 @@ public static class TextAnalysis
             if (token.Equals(prefixSpan, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
+            }
+
+            if (prefix.Contains('.') || prefix.Contains('/'))
+            {
+                if (token.StartsWith(prefixSpan, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
 
             if (allowPartialPrefixMatch &&

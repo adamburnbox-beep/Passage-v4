@@ -9,6 +9,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Passage.App.ViewModels;
 using Passage.Parser;
@@ -20,6 +21,10 @@ public partial class MainWindow : Window
 {
     public static OutlineNodeViewModel? DraggedOutlineNode { get; set; }
     public static BeatBoardCardViewModel? DraggedBeatBoardCard { get; set; }
+
+    private static readonly System.Text.RegularExpressions.Regex TransitionRegex = new(
+        @"^(?:FADE IN|FADE OUT|CUT TO|DISSOLVE TO|SMASH CUT TO|MATCH CUT TO|WIPE TO|JUMP CUT TO|FADE TO BLACK)(?:[:.])?$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private bool _isLeftDockCollapsed = false;
     private double _leftDockExpandedWidth = 300;
@@ -35,6 +40,21 @@ public partial class MainWindow : Window
         // Add tunneling KeyDown handler for autocomplete
         var editorBox = this.FindControl<TextBox>("EditorTextBox");
         editorBox?.AddHandler(InputElement.KeyDownEvent, EditorBox_KeyDown, RoutingStrategies.Tunnel);
+
+        // Listen to EditorTextBox caret changes
+        if (editorBox != null)
+        {
+            editorBox.PropertyChanged += (sender, e) =>
+            {
+                if (e.Property == TextBox.CaretIndexProperty)
+                {
+                    if (DataContext is MainWindowViewModel vm)
+                    {
+                        vm.UpdateCaretStatus((int)(e.NewValue ?? 0));
+                    }
+                }
+            };
+        }
     }
 
     private void AddKeyboardShortcuts()
@@ -63,6 +83,9 @@ public partial class MainWindow : Window
         // Navigate Menu Shortcuts
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.G, KeyModifiers.Control), Command = vm.GoToLineCommand });
         KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.G, KeyModifiers.Control | KeyModifiers.Shift), Command = vm.GoToSceneCommand });
+
+        // Mode toggle shortcut
+        KeyBindings.Add(new KeyBinding { Gesture = new KeyGesture(Key.M, KeyModifiers.Control), Command = vm.ToggleWriteModeCommand });
     }
 
     private void ToggleLeftDock_Click(object? sender, RoutedEventArgs e)
@@ -73,7 +96,7 @@ public partial class MainWindow : Window
     private void SetLeftDockCollapsed(bool collapsed)
     {
         _isLeftDockCollapsed = collapsed;
-        
+
         var grid = this.FindControl<Grid>("MainLayoutGrid");
         var leftSplitter = this.FindControl<GridSplitter>("LeftSplitter");
         var leftDockTabs = this.FindControl<TabControl>("LeftDockTabs");
@@ -222,10 +245,10 @@ public partial class MainWindow : Window
 
         var text = textBox.Text;
         var lineIndex = Math.Max(0, lineNumber - 1);
-        
+
         var currentIndex = 0;
         var currentLine = 0;
-        
+
         while (currentLine < lineIndex && currentIndex < text.Length)
         {
             var nextNewline = text.IndexOf('\n', currentIndex);
@@ -233,7 +256,7 @@ public partial class MainWindow : Window
             currentIndex = nextNewline + 1;
             currentLine++;
         }
-        
+
         textBox.Focus();
         textBox.SelectionStart = currentIndex;
         textBox.SelectionEnd = currentIndex;
@@ -248,9 +271,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!vm.IsScreenplayMode)
+        {
+            vm.IsAutoCompleteOpen = false;
+            return;
+        }
+
         var caretIndex = textBox.CaretIndex;
         var text = textBox.Text ?? "";
-        
+
         // Find line start and line text
         var lineStart = 0;
         var lineIndex = 0;
@@ -267,10 +296,50 @@ public partial class MainWindow : Window
             lineIndex++;
             lineStart = currentIndex;
         }
-        
+
         var nextNewlineAfter = text.IndexOf('\n', lineStart);
         var lineEnd = nextNewlineAfter == -1 ? text.Length : nextNewlineAfter;
         var lineText = text.Substring(lineStart, lineEnd - lineStart).TrimEnd('\r');
+
+        // Dynamic capitalization of Scene Headings and Transitions
+        var trimmedLineText = lineText.TrimStart();
+        if (trimmedLineText.Length > 0)
+        {
+            var spaceIndex = trimmedLineText.IndexOfAny([' ', '\t']);
+            var firstToken = spaceIndex < 0 ? trimmedLineText : trimmedLineText.Substring(0, spaceIndex);
+
+            var hasSpaceOrDot = firstToken.Contains('.') || spaceIndex >= 0;
+            var isSceneHeading = (hasSpaceOrDot && Passage.Core.TextAnalysis.LooksLikeSceneHeadingStart(firstToken.AsSpan())) || trimmedLineText.StartsWith('.');
+
+            var isTransition = TransitionRegex.IsMatch(trimmedLineText) ||
+                               trimmedLineText.EndsWith("TO:", StringComparison.OrdinalIgnoreCase) ||
+                               trimmedLineText.EndsWith("TO.", StringComparison.OrdinalIgnoreCase);
+
+            if (isSceneHeading || isTransition)
+            {
+                if (lineText != lineText.ToUpperInvariant())
+                {
+                    var upperLine = lineText.ToUpperInvariant();
+                    var startOffset = lineStart;
+
+                    textBox.TextChanged -= EditorBox_TextChanged;
+                    try
+                    {
+                        var before = text.Substring(0, startOffset);
+                        var after = text.Substring(lineEnd);
+                        textBox.Text = before + upperLine + after;
+                        textBox.CaretIndex = caretIndex;
+                    }
+                    finally
+                    {
+                        textBox.TextChanged += EditorBox_TextChanged;
+                    }
+                    text = textBox.Text;
+                    lineText = upperLine;
+                }
+            }
+        }
+
         var prefixLen = caretIndex - lineStart;
 
         if (prefixLen < 0 || prefixLen > lineText.Length)
@@ -295,7 +364,7 @@ public partial class MainWindow : Window
 
         if (elementTypeName == "SceneHeading")
         {
-            var isSceneHeadingPrefix = prefix.StartsWith(".") || 
+            var isSceneHeadingPrefix = prefix.StartsWith(".") ||
                                        Passage.Core.TextAnalysis.LooksLikeSceneHeadingStart(prefix.AsSpan(), allowPartialPrefixMatch: true);
             if (!isSceneHeadingPrefix)
             {
@@ -372,7 +441,7 @@ public partial class MainWindow : Window
         if (method == null) return;
 
         var caretRect = (Rect)method.Invoke(presenter, null)!;
-        
+
         // Translate caret position to EditorTextBox space
         var point = presenter.TranslatePoint(caretRect.Position, textBox);
         if (point.HasValue)
@@ -391,7 +460,7 @@ public partial class MainWindow : Window
 
         var caretIndex = textBox.CaretIndex;
         var text = textBox.Text ?? "";
-        
+
         // Find line start and line end
         var lineStart = 0;
         var currentIndex = 0;
@@ -406,39 +475,51 @@ public partial class MainWindow : Window
             currentIndex = nextNewline + 1;
             lineStart = currentIndex;
         }
-        
+
         var nextNewlineAfter = text.IndexOf('\n', lineStart);
         var lineEnd = nextNewlineAfter == -1 ? text.Length : nextNewlineAfter;
 
         // Replace the line text with the suggestion
         var prefix = text.Substring(0, lineStart);
         var suffix = text.Substring(lineEnd);
-        
+
         textBox.Text = prefix + suggestion + suffix;
         textBox.CaretIndex = lineStart + suggestion.Length;
-        
+
         vm.IsAutoCompleteOpen = false;
     }
 
-    protected override async void OnOpened(EventArgs e)
+    protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        this.Activated += OnMainWindowActivated;
 
         if (RecoveryStorage.TryReadRecovery(out var pendingRecoveryDocument) && pendingRecoveryDocument != null)
         {
+            _expectingDialogFocus = true;
             var prompt = new RecoveryPromptDialog();
-            var restore = await prompt.ShowDialog<bool>(this);
-            if (restore)
+            _ = prompt.ShowDialog<bool>(this).ContinueWith(t =>
             {
-                if (DataContext is MainWindowViewModel vm)
+                if (t.IsCompletedSuccessfully)
                 {
-                    vm.LoadRecoveryDocument(pendingRecoveryDocument);
+                    var restore = t.Result;
+                    if (restore)
+                    {
+                        if (DataContext is MainWindowViewModel vm)
+                        {
+                            vm.LoadRecoveryDocument(pendingRecoveryDocument);
+                        }
+                    }
+                    else
+                    {
+                        RecoveryStorage.ClearRecoveryFile();
+                    }
                 }
-            }
-            else
-            {
-                RecoveryStorage.ClearRecoveryFile();
-            }
+                else
+                {
+                    RecoveryStorage.ClearRecoveryFile();
+                }
+            }, TaskScheduler.FromCurrentSynchronizationContext());
         }
         else
         {
@@ -468,6 +549,22 @@ public partial class MainWindow : Window
                     }
                 }
             }
+
+            // Focus the EditorTextBox on startup (no dialog case)
+            var textBox = this.FindControl<TextBox>("EditorTextBox");
+            textBox?.Focus();
+        }
+    }
+
+    private bool _expectingDialogFocus = false;
+
+    private void OnMainWindowActivated(object? sender, EventArgs e)
+    {
+        if (_expectingDialogFocus)
+        {
+            _expectingDialogFocus = false;
+            var textBox = this.FindControl<TextBox>("EditorTextBox");
+            textBox?.Focus();
         }
     }
 
@@ -683,7 +780,7 @@ public partial class MainWindow : Window
         var text = textBox.Text ?? string.Empty;
         var end = Math.Max(textBox.SelectionStart, textBox.SelectionEnd);
         textBox.Text = text.Substring(0, start) + replacement + text.Substring(end);
-        
+
         SelectEditorRange(textBox, start, replacement.Length);
         return true;
     }

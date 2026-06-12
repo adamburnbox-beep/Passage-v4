@@ -27,11 +27,14 @@ public sealed class FountainParser
         "EXT.",
         "INT/EXT",
         "INT/EXT.",
+        "INT./EXT",
         "INT./EXT.",
         "EXT/INT",
         "EXT/INT.",
+        "EXT./INT",
         "EXT./INT.",
         "I/E",
+        "I/E.",
         "I.E.",
         "EST",
         "EST."
@@ -652,14 +655,7 @@ public sealed class FountainParser
 
     private static bool LooksLikeSceneHeading(string trimmedLine)
     {
-        if (trimmedLine.Length == 0)
-        {
-            return false;
-        }
-
-        var tokenEnd = trimmedLine.IndexOfAny([' ', '\t']);
-        var token = tokenEnd < 0 ? trimmedLine.AsSpan() : trimmedLine.AsSpan(0, tokenEnd);
-        return TextAnalysis.StartsWithAnyPrefix(token, SceneHeadingPrefixes);
+        return TextAnalysis.LooksLikeSceneHeadingStart(trimmedLine.AsSpan());
     }
 
     private static bool LooksLikeCharacterCue(string trimmedLine)
